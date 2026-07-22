@@ -85,6 +85,7 @@ double calcularPrecio(const vector<int>& prenda){
     int talla      = prenda[3]-1;
     int material   = prenda[4]-1;
     int estampado  = prenda[5]-1;
+
     double precio = (PrecioBasePrenda[tipoPrenda] + PrecioEstampado[estampado] + RecargoTalla[talla])
                     * FactorMaterial[material];
 
@@ -649,8 +650,3 @@ int main(){
 
     return 0;
 }
-
-
-
-
-
