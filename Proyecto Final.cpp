@@ -49,6 +49,11 @@ vector<double> PrecioBasePrenda = {
     35000, 45000, 80000, 50000, 75000, 20000, 18000, 22000, 20000, 150000
 };
 
+// Stock inicial disponible por tipo de prenda (mismo orden que Tipoprenda)
+vector<int> StockInicialPrenda = {
+    10, 8, 9, 6, 7, 4, 3, 8, 8, 6, 9, 5, 4, 6, 3, 12, 10, 8, 7, 2
+};
+
 // Factor multiplicador segun el material (la tela) (indice 0..9)
 vector<double> FactorMaterial = {
     1.00, 0.90, 1.20, 1.50, 2.50, 1.30, 2.00, 1.10, 1.15, 1.25
@@ -240,27 +245,46 @@ void mostrarDetalleCarrito(const vector<vector<int>>& carrito, int numero,
 // false si cancelo en cualquier punto (para volver directo al menu).
 // El resultado se guarda en "prenda" y el precio en "precio".
 // ---------------------------------------------------------------------
-bool configurarPrenda(vector<int>& prenda, double& precio, string& nombreTexto, string& dorsalTexto){
+bool configurarPrenda(vector<int>& prenda, double& precio, string& nombreTexto, string& dorsalTexto,
+                       const vector<int>& Stock, const vector<string>& Tipoprenda){
     int numero, opciones;
     prenda.clear();
     nombreTexto.clear();
     dorsalTexto.clear();
 
-    // ---- Tipo de prenda ----
-    limpiarPantalla();
-    cout << "+--------------------------------------------------------------------+" << endl;
-    cout << "|                         MENU DE CATALOGO                           |" << endl;
-    cout << "+--------------------------------------------------------------------+" << endl;
-    cout << "\n--> SELECCIONE UNA PRENDA (0 para volver al menu):\n" << endl;
-    cout << "  1. Camiseta\t\t2. Camisa\t\t3. Polo\t\t\t4. Hoodie\n";
-    cout << "  5. Buzo\t\t6. Chaqueta\t\t7. Abrigo\t\t8. Jean\n";
-    cout << "  9. Pantalon\t\t10. Sudadera\t\t11. Short\t\t12. Falda\n";
-    cout << "  13. Vestido\t\t14. Chaleco\t\t15. Rompevientos\t16. Gorra\n";
-    cout << "  17. Gorro\t\t18. Bufanda\t\t19. Guantes\t\t20. Tenis\n";
-    cout << "\n>> Ingrese numero de prenda: ";
-    numero = Number(20);
-    if(numero == 0) return false;
-    prenda.push_back(numero);
+    // ---- Tipo de prenda (con validacion de stock) ----
+    int tipoPrendaElegida;
+    while(true){
+        limpiarPantalla();
+        cout << "+--------------------------------------------------------------------+" << endl;
+        cout << "|                         MENU DE CATALOGO                           |" << endl;
+        cout << "+--------------------------------------------------------------------+" << endl;
+        cout << "\n--> SELECCIONE UNA PRENDA (0 para volver al menu):\n" << endl;
+        cout << "  1. Camiseta\t\t2. Camisa\t\t3. Polo\t\t\t4. Hoodie\n";
+        cout << "  5. Buzo\t\t6. Chaqueta\t\t7. Abrigo\t\t8. Jean\n";
+        cout << "  9. Pantalon\t\t10. Sudadera\t\t11. Short\t\t12. Falda\n";
+        cout << "  13. Vestido\t\t14. Chaleco\t\t15. Rompevientos\t16. Gorra\n";
+        cout << "  17. Gorro\t\t18. Bufanda\t\t19. Guantes\t\t20. Tenis\n";
+        cout << "\n  Stock disponible:\n  ";
+        for(int i=0; i<20; i++){
+            cout << "["<<i+1<<"]"<<Stock[i]<<"  ";
+            if((i+1)%5==0) cout << "\n  ";
+        }
+        cout << "\n>> Ingrese numero de prenda: ";
+        numero = Number(20);
+        if(numero == 0) return false;
+
+        if(Stock[numero-1] <= 0){
+            cout << "\n>> Lo sentimos, \"" << Tipoprenda[numero-1] << "\" esta AGOTADO. Elija otra prenda." << endl;
+            cout << ">> Presione ENTER para continuar...";
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cin.get();
+            continue;
+        }
+        tipoPrendaElegida = numero;
+        break;
+    }
+    prenda.push_back(tipoPrendaElegida);
 
     // ---- Estilo ----
     limpiarPantalla();
@@ -405,6 +429,7 @@ int main(){
     vector<double> preciosCarrito;    // precio ya calculado de cada prenda del carrito
     vector<string> nombresCarrito;    // texto del nombre bordado (vacio si no aplica)
     vector<string> dorsalesCarrito;   // texto del dorsal/numero (vacio si no aplica)
+    vector<int> Stock = StockInicialPrenda; // copia editable del stock por tipo de prenda
     int contadorPedidos = contarPedidosExistentes(ARCHIVO_PEDIDOS); // continua la numeracion entre ejecuciones
 
     vector<string> Tipoprenda={"Camiseta","Camisa","Polo","Hoodie","Buzo","Chaqueta","Abrigo","Jean","Pantalon","Sudadera","Short","Falda","Vestido","Chaleco","Rompevientos","Gorra","Gorro","Bufanda","Guantes","Tenis"};
@@ -444,12 +469,13 @@ int main(){
             vector<int> prenda;
             double precio = 0;
             string nombreTexto, dorsalTexto;
-            bool confirmado = configurarPrenda(prenda, precio, nombreTexto, dorsalTexto);
+            bool confirmado = configurarPrenda(prenda, precio, nombreTexto, dorsalTexto, Stock, Tipoprenda);
             if(confirmado){
                 carrito.push_back(prenda);
                 preciosCarrito.push_back(precio);
                 nombresCarrito.push_back(nombreTexto);
                 dorsalesCarrito.push_back(dorsalTexto);
+                Stock[prenda[0]-1]--; // se reserva 1 unidad de esa prenda
             }
             interfaz = 1; // siempre volvemos al menu, se haya confirmado o cancelado
         }
@@ -493,6 +519,9 @@ int main(){
             if(numero == 0) interfaz = 1;
 
             else if(numero == 3){
+                for(size_t j=0; j<carrito.size(); j++){
+                    Stock[carrito[j][0]-1]++; // se devuelve el stock reservado
+                }
                 carrito.clear();
                 preciosCarrito.clear();
                 nombresCarrito.clear();
